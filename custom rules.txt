@@ -1,0 +1,128 @@
+  ####################################################################
+  # SQLi RULES (deny,log — change to pass,log for tuning)
+  ####################################################################
+
+  # 110001: UNION SELECT (tolerates simple whitespace and C-style comments)
+  SecRule ARGS|ARGS_POST "@rx (?i)(?:union(?:\s|\/\.?\*\/)+select)" \
+    "id:110001,phase:2,deny,log,status:403,msg:'SQLi[110001] UNION SELECT detected'"
+
+  # 110002: UNION ALL SELECT variant
+  SecRule ARGS|ARGS_POST "@rx (?i)(?:union(?:\s|\/\.?\\/)+all(?:\s|\/\.?\\/)+select)" \
+    "id:110002,phase:2,deny,log,status:403,msg:'SQLi[110002] UNION ALL SELECT detected'"
+
+  # 110003: tautology OR 1=1 and common variants
+  SecRule ARGS|ARGS_POST "@rx (?i)(?:\bor\b\s*\(?\s*1\s*=\s*1|\b'\s*or\s*'\s*1\s*'\s*=\s*'\s*1)" \
+    "id:110003,phase:2,deny,log,status:403,msg:'SQLi[110003] tautology pattern detected'"
+
+  # 110004: stacked queries using semicolon and DDL/DML keywords
+  SecRule ARGS|ARGS_POST "@rx (?i);\s*(?:drop|truncate|alter|create|insert|update|delete)\b" \
+    "id:110004,phase:2,deny,log,status:403,msg:'SQLi[110004] stacked query (semicolon + SQL action) detected'"
+
+  # 110005: time-based functions (sleep, benchmark, pg_sleep)
+  SecRule ARGS|ARGS_POST "@rx (?i)\b(?:sleep|benchmark|pg_sleep)\s*\(" \
+    "id:110005,phase:2,deny,log,status:403,msg:'SQLi[110005] time-based function detected'"
+
+  # 110006: file access attempts (load_file, into outfile)
+  SecRule ARGS|ARGS_POST "@rx (?i)\b(?:load_file|into\s+outfile|outfile)\b" \
+    "id:110006,phase:2,deny,log,status:403,msg:'SQLi[110006] file access / INTO OUTFILE attempt detected'"
+
+  # 110007: information_schema probing
+  SecRule ARGS|ARGS_POST "@rx (?i)\binformation_schema\b|\btable_name\b|\bcolumn_name\b" \
+    "id:110007,phase:2,deny,log,status:403,msg:'SQLi[110007] information_schema probing detected'"
+
+  # 110008: xp_cmdshell / sp_oacreate (MSSQL attack vectors)
+  SecRule ARGS|ARGS_POST "@rx (?i)\bxp_cmdshell\b|\bsp_oacreate\b" \
+    "id:110008,phase:2,deny,log,status:403,msg:'SQLi[110008] xp_cmdshell/sp_oacreate detected'"
+
+  # 110009: CHAR() and CONCAT() obfuscation attempts
+  SecRule ARGS|ARGS_POST "@rx (?i)\bchar\s*\(|\bconcat\s*\(" \
+    "id:110009,phase:2,deny,log,status:403,msg:'SQLi[110009] CHAR/CONCAT obfuscation detected'"
+
+  # 110010: comment-obfuscated keywords (e.g., UN//ION)
+  SecRule ARGS|ARGS_POST "@rx (?i)(?:\bunion\b|\bselect\b).\/\" \
+    "id:110010,phase:2,deny,log,status:403,msg:'SQLi[110010] comment-obfuscated SQL keyword detected'"
+
+  # 110011: use of or/and with subqueries that look suspicious
+  SecRule ARGS|ARGS_POST "@rx (?i)\b(or|and)\b\s*\(\s*select\b" \
+    "id:110011,phase:2,deny,log,status:403,msg:'SQLi[110011] boolean + subselect pattern detected'"
+
+  # 110012: suspicious use of INFORMATION_SCHEMA functions or calls
+  SecRule ARGS|ARGS_POST "@rx (?i)\b(?:schema_name|table_schema|table_catalog)\b" \
+    "id:110012,phase:2,deny,log,status:403,msg:'SQLi[110012] schema/table metadata access detected'"
+
+  # 110013: use of hex/char-coded injection patterns (basic)
+  SecRule ARGS|ARGS_POST "@rx (?i)0x[0-9a-f]{2,}|\bchar\([0-9,\s]+\)" \
+    "id:110013,phase:2,deny,log,status:403,msg:'SQLi[110013] hex/char-encoded pattern detected'"
+
+  # 110014: suspicious server-side function calls (load_file, fn_get, etc.)
+  SecRule ARGS|ARGS_POST "@rx (?i)\b(?:load_file|fn_get|sys\.fn_get)\b" \
+    "id:110014,phase:2,deny,log,status:403,msg:'SQLi[110014] server-side file/function call detected'"
+
+  # 110015: typical SQL injection keywords in unexpected contexts
+  SecRule ARGS|ARGS_POST "@rx (?i)\b(?:union\b.*select|select\b.*from|insert\s+into|update\s+\w+\s+set)\b" \
+    "id:110015,phase:2,deny,log,status:403,msg:'SQLi[110015] SQL keyword pattern detected'"
+
+  # 110016: use of exploit functions like sysobjects/syscolumns (MSSQL)
+  SecRule ARGS|ARGS_POST "@rx (?i)\bsysobjects\b|\bsyscolumns\b" \
+    "id:110016,phase:2,deny,log,status:403,msg:'SQLi[110016] MSSQL metadata discovery detected'"
+
+  # 110017: attempt to craft subselects that return scalar values (SELECT (SELECT ...)
+  SecRule ARGS|ARGS_POST "@rx (?i)select\s*\(\s*select\b" \
+    "id:110017,phase:2,deny,log,status:403,msg:'SQLi[110017] nested select/subquery pattern detected'"
+
+  # 110018: use of UNION with SELECT numeric-only payloads (common probes)
+  SecRule ARGS|ARGS_POST "@rx (?i)union\s+select\s+\d+(?:\s*,\s*\d+)*" \
+    "id:110018,phase:2,deny,log,status:403,msg:'SQLi[110018] UNION SELECT numeric probe detected'"
+
+  # 110019: attempts using boolean-based blind injection payloads (LIKE/IN)
+  SecRule ARGS|ARGS_POST "@rx (?i)\b(?:like\b\s*'[^']'|\bin\b\s\()" \
+    "id:110019,phase:2,deny,log,status:403,msg:'SQLi[110019] LIKE/IN boolean injection pattern detected'"
+
+  # 110020: generic SQL meta-characters and suspicious constructs (conservative)
+  SecRule ARGS|ARGS_POST "@rx (?i)[\x27\x22]\s*(?:or|and|\-|;)\s*\d" \
+    "id:110020,phase:2,deny,log,status:403,msg:'SQLi[110020] generic SQL meta-character usage detected'"
+
+  ###################################
+  # Cross-Site Scripting (XSS) rules
+  ##################################
+
+  # 200011: Inline <script> tags
+  SecRule ARGS|ARGS_NAMES "@rx (?i)<\s*script\b" \
+    "id:200011,phase:2,deny,log,status:403,msg:'XSS[200011] <script> tag detected',tag:'XSS'"
+
+  # 200012: Event handler attributes (onerror, onload, onclick, etc.)
+  SecRule ARGS "@rx (?i)\bon\w+\s*=" \
+    "id:200012,phase:2,deny,log,status:403,msg:'XSS[200012] inline event handler detected',tag:'XSS'"
+
+  # 200013: javascript: pseudo-protocol (javascript:) in parameters
+  SecRule ARGS "@rx (?i)javascript\s*:" \
+    "id:200013,phase:2,deny,log,status:403,msg:'XSS[200013] javascript: URI detected',tag:'XSS'"
+
+  # 200014: <iframe>, <embed>, <object>, <svg> based vectors
+  SecRule ARGS "@rx (?i)<\s*(iframe|embed|object|svg)\b" \
+    "id:200014,phase:2,deny,log,status:403,msg:'XSS[200014] iframe/embed/object/svg detected',tag:'XSS'"
+
+  # 200015: img tag with onerror or srcdoc/data URIs
+  SecRule ARGS "@rx (?i)<\s*img\b[^>]\bonerror\s=|data:text/html" \
+    "id:200015,phase:2,deny,log,status:403,msg:'XSS[200015] img onerror or data URI detected',tag:'XSS'"
+
+  # 200016: DOM-based JS sink functions (eval, innerHTML, document.write)
+  SecRule ARGS "@rx (?i)\b(eval|innerhtml|document\.write|document\.cookie|window\.location)\b" \
+    "id:200016,phase:2,deny,log,status:403,msg:'XSS[200016] DOM-based JS sink detected',tag:'XSS'"
+
+  # 200017: encoded or hex-escaped script-like payloads (basic detection)
+  SecRule ARGS "@rx (?i)%3Cscript%3E|\\x3cscript\\x3e" \
+    "id:200017,phase:2,deny,log,status:403,msg:'XSS[200017] percent/hex-encoded <script> detected',tag:'XSS'"
+
+  # 200018: suspicious use of srcdoc or sandbox-bypass attributes
+  SecRule ARGS "@rx (?i)\bsrcdoc\b|\bsandbox\s*=" \
+    "id:200018,phase:2,deny,log,status:403,msg:'XSS[200018] srcdoc or sandbox attribute detected',tag:'XSS'"
+
+  # 200019: JSON/JS payloads containing < or > (suspicious HTML inside JSON)
+  SecRule REQUEST_BODY "@rx (?i)[<>]" \
+    "id:200019,phase:2,deny,log,status:403,msg:'XSS[200019] angle-brackets in request body detected (possible HTML in JSON)',tag:'XSS'"
+
+  # 200020: generic suspicious characters (conservative) — use carefully
+  # This rule is fairly broad and may cause false positives in some apps.
+  SecRule ARGS "@rx [<>\"']" \
+    "id:200020,phase:2,deny,log,status:403,msg:'GENERIC[200020] suspicious characters detected in parameters',tag:'SUSPICIOUS'"
